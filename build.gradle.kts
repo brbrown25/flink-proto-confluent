@@ -11,7 +11,7 @@ plugins {
     checkstyle
     jacoco
     id("com.diffplug.spotless") version "8.12.0"
-    id("com.github.spotbugs") version "6.5.13"
+    id("com.github.spotbugs") version "6.5.15"
     id("me.champeau.jmh") version "0.7.4"
     id("me.champeau.gradle.japicmp") version "0.4.6"
 }
