@@ -10,7 +10,7 @@ plugins {
     id("io.github.gradle-nexus.publish-plugin") version "2.0.0"
     checkstyle
     jacoco
-    id("com.diffplug.spotless") version "8.11.0"
+    id("com.diffplug.spotless") version "8.12.0"
     id("com.github.spotbugs") version "6.5.13"
     id("me.champeau.jmh") version "0.7.4"
     id("me.champeau.gradle.japicmp") version "0.4.6"
