@@ -14,7 +14,7 @@ Each workflow owns a distinct slice of the pipeline so that no Gradle task runs 
 | `release.yml` | tag `v*` | Release verification, publishing to Maven Central, and attaching the library and self-contained `-all` JARs to the GitHub Release. |
 | `benchmarks.yml` | `workflow_dispatch` only | Running the JMH benchmarks (`./gradlew jmh`) on demand and uploading `build/results/jmh/` as an artifact. Not a required check; the benchmark source set is only compiled and linted by `build`. See [Benchmarks](content/reference/benchmarks.md). |
 | `docs-demo.yml` | `pull_request` touching `src/main/**` or `docs/**`, `workflow_dispatch` | Running the docs demo (`docs/demo`) end to end against the format JAR built from the pull request, so the SQL snippets and casts cannot go stale silently. Not a required check and not part of `ci-ok`. See [Docs demo check](#docs-demo-check). |
-| CodeQL (GitHub default setup, no workflow file) | `pull_request` and `push` to `main`, weekly schedule | Static analysis of the Java code and the GitHub Actions workflows, with results in the repository's Security tab. Not a required check and not part of `ci-ok`. See [Code scanning](#code-scanning). |
+| CodeQL (GitHub default setup, no workflow file) | `pull_request` and `push` to `main`, weekly schedule | Static analysis of the Java code and the GitHub Actions workflows, with results in the repository's Security tab. Required through the `Protections` ruleset's `code_scanning` rule (high-or-higher security alerts, or any error-level alert, block the merge), not through `ci-ok`. See [Code scanning](#code-scanning). |
 
 `ci.yml` deliberately does **not** trigger on `pull_request`; that is what makes the PR path free of same-JDK repeats.
 
@@ -176,9 +176,15 @@ CodeQL runs through GitHub's default setup (Settings → Code security → Code 
 
 It analyses pull requests and pushes to `main`, plus a weekly scan, and reports alerts in the Security tab and as a `CodeQL` check on the pull request.
 
-**It is not a required check.** The `Protections` ruleset once required CodeQL through a `code_scanning` rule while CodeQL was not configured, so no pull request could satisfy it (#118). The first scan of `main`, on 2026-11-20, reported no alerts in either language. Whether to require it, and at which threshold (`high_or_higher` was the earlier setting), is decided after it has run on pull requests for a while. Before adding the rule back, confirm with a throwaway pull request that the check posts and can pass.
+**It is a required check, through a `code_scanning` rule in the `Protections` ruleset rather than through `ci-ok`.** The rule names the `CodeQL` tool with `security_alerts_threshold: high_or_higher` and `alerts_threshold: errors`: a pull request cannot merge while it introduces a security alert of high or critical severity, or a non-security alert at error level. Medium and low security alerts, warnings and notes still show in the Security tab and on the pull request but do not block.
 
-When an alert is a by-design use of dynamic class loading or reflection, dismiss it in the Security tab with a written reason rather than leaving it open.
+The threshold was chosen after CodeQL ran without being required from 2026-11-20 to 2026-12-02. Every analysis in that window, on `main` and on pull requests, in both languages, reported zero alerts, so nothing needed dismissing and the rule blocks nothing that exists today. `high_or_higher` matches what the ruleset carried before; it is where a taint path from Kafka bytes or Schema Registry payloads into deserialization or class loading would land, which is the finding worth stopping a merge for. Lower severities are left advisory so a noisy query cannot block routine work.
+
+The configured class names that reach `Class.forName` / `ClassLoader.loadClass` do not raise alerts: default setup uses the `remote` threat model, and format options come from the job's own DDL, not from a remote source.
+
+The rule was once in the ruleset while CodeQL was not configured, so no pull request could satisfy it and it had to be removed (#118). It was re-added only after a documentation-only pull request confirmed that default setup posts a `CodeQL` result on it and that the rule passes. Default setup analyses every pull request to `main` regardless of the paths it changes, so, unlike `codecov/patch` (#117) or the docs demo check, there is no pull request on which the result is missing. If default setup is ever switched off or loses a language, remove the rule first, or every pull request blocks.
+
+When an alert is a by-design use of dynamic class loading or reflection, dismiss it in the Security tab with a written reason rather than leaving it open. A dismissed alert no longer blocks.
 
 ## Coverage gates
 
