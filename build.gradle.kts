@@ -125,7 +125,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers:2.0.5")
     testImplementation("org.testcontainers:testcontainers-kafka:2.0.5")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter:2.0.5")
-    testImplementation("org.awaitility:awaitility:4.3.0")
+    testImplementation("org.awaitility:awaitility:4.4.0")
 }
 
 // Integration test: Kafka + Schema Registry + MiniCluster (optional: ClickHouse)
