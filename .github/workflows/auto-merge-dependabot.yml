@@ -1,0 +1,64 @@
+name: Auto-merge Dependabot
+
+# Dependabot's Gradle patch/minor updates auto-merge once required checks (ci-ok) pass, so
+# routine dependency bumps don't wait on a person. Major bumps, and every GitHub Actions bump
+# (dependabot/github-actions/* branches, excluded by the branch-prefix check below), stay on
+# manual review: those run in release.yml and publish-snapshot.yml with the Sonatype
+# credentials and the GPG signing key, so a person looks at each one (#239). Dependabot's
+# cooldown (dependabot.yml) delays the Gradle PRs this auto-merges, so a bad release has days
+# to be caught before a signed snapshot ships it.
+#
+# Replaces .mergify.yml (#285): Mergify's pull_request_rules mechanism (the review/merge
+# actions .mergify.yml used) is now Sunset per Mergify's own docs -- "don't start using it" --
+# and its replacement has no auto-approve action either, so a GitHub Actions step was needed
+# regardless of which merge mechanism got used.
+#
+# pull_request_target, not pull_request: Dependabot's PRs come from a branch on this repo, not
+# a fork, but pull_request_target still guarantees this always runs the base branch's copy of
+# this workflow with write-capable credentials, regardless of what a PR's own copy says.
+# Nothing here checks out or runs any PR code -- every step below only calls gh against the
+# PR's metadata.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: >
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'dependabot/gradle/')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      TITLE: ${{ github.event.pull_request.title }}
+    steps:
+      - name: Skip major version bumps
+        id: semver
+        run: |
+          if [[ "$TITLE" =~ bump\ the\ .+\ group ]]; then
+            echo "Grouped update (dependabot.yml restricts groups to minor/patch)."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$TITLE" =~ from\ v?([0-9]+)[^[:space:]]*\ to\ v?([0-9]+) ]]; then
+            if [[ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]]; then
+              echo "Leading version number changed (major bump); leaving for manual review."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "skip=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "Title didn't match an expected pattern; leaving for manual review."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Approve and enable auto-merge
+        if: steps.semver.outputs.skip == 'false'
+        run: |
+          gh pr review "$PR" --repo "$GITHUB_REPOSITORY" --approve \
+            --body "Dependabot patch/minor update; auto-approved, will merge once required checks pass."
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --rebase
