@@ -63,7 +63,7 @@ Dependabot opens weekly pull requests for Gradle dependencies and GitHub Actions
 | | Gradle | GitHub Actions |
 | --- | --- | --- |
 | Cooldown before Dependabot proposes a new release | 3 days (patch), 7 days (minor), 30 days (major) | 7 days (Dependabot has no per-semver cooldown for actions) |
-| Auto-merged by Mergify (`.mergify.yml`) | minor and patch, once every check passes, including `codecov/patch` | never; a maintainer reviews each one |
+| Auto-merged by `auto-merge-dependabot.yml` | minor and patch, once `ci-ok` passes | never; a maintainer reviews each one |
 
 The cooldown is there because most malicious or broken releases are found and yanked within days; waiting means such a release usually never reaches a pull request here. It applies to version updates only: Dependabot security updates are opened straight away. Actions are excluded from auto-merge because they run in `release.yml` and `publish-snapshot.yml` with the Sonatype credentials and the GPG signing key, so a bad one could use those secrets rather than just ship in an artifact. Major bumps of either kind are never auto-merged.
 
@@ -200,7 +200,7 @@ The `madrapps/jacoco-report` step's `min-coverage-overall` and `min-coverage-cha
 
 `codecov.yml` defines the `project` status with `informational: false`, which is what makes it capable of failing — an informational status always reports success. The `patch` status is `informational: true`, so it always reports success and only shows *changed-line* coverage; Gradle's project-wide rule will happily stay above 80% while a PR adds uncovered code, so read the patch number in review.
 
-**Neither Codecov status is a required check.** The `Protections` ruleset requires only `ci-ok`. Codecov posts its statuses only after the coverage leg uploads, and a docs-only pull request skips that leg, so a required `codecov/patch` was never posted and the pull request could not merge without an admin bypass (#117). `ci-ok` already fails when the coverage leg fails, which covers the Gradle gate and a failed Codecov upload. Mergify still waits for `codecov/patch` before auto-merging a Dependabot pull request; those always change code, so the status is always posted.
+**Neither Codecov status is a required check.** The `Protections` ruleset requires only `ci-ok`. Codecov posts its statuses only after the coverage leg uploads, and a docs-only pull request skips that leg, so a required `codecov/patch` was never posted and the pull request could not merge without an admin bypass (#117). `ci-ok` already fails when the coverage leg fails, which covers the Gradle gate and a failed Codecov upload. `auto-merge-dependabot.yml` only waits on `ci-ok` before auto-merging a Dependabot pull request, not on either Codecov status.
 
 Two of the steps are outside the repository and must be done once, in repository settings:
 

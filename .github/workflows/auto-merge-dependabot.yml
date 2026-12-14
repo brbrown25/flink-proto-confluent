@@ -2,7 +2,7 @@ name: Auto-merge Dependabot
 
 # Dependabot's Gradle patch/minor updates auto-merge once required checks (ci-ok) pass, so
 # routine dependency bumps don't wait on a person. Major bumps, and every GitHub Actions bump
-# (dependabot/github-actions/* branches, excluded by the branch-prefix check below), stay on
+# (dependabot/github_actions/* branches, excluded by the branch-prefix check below), stay on
 # manual review: those run in release.yml and publish-snapshot.yml with the Sonatype
 # credentials and the GPG signing key, so a person looks at each one (#239). Dependabot's
 # cooldown (dependabot.yml) delays the Gradle PRs this auto-merges, so a bad release has days
@@ -30,6 +30,7 @@ permissions:
 jobs:
   auto-merge:
     if: >
+      !github.event.pull_request.draft &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       startsWith(github.event.pull_request.head.ref, 'dependabot/gradle/')
     runs-on: ubuntu-latest
