@@ -18,6 +18,11 @@ name: Auto-merge Dependabot
 # this workflow with write-capable credentials, regardless of what a PR's own copy says.
 # Nothing here checks out or runs any PR code -- every step below only calls gh against the
 # PR's metadata.
+#
+# The approval uses github.token, but auto-merge is enabled with RELEASE_PLEASE_TOKEN: GitHub
+# starts no push workflows for a merge made with github.token, so CI, Release Please and the
+# snapshot publish would all skip the merged commit. Without the secret this falls back to
+# github.token and warns: the PR still merges, but those workflows don't run for it.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
@@ -59,7 +64,13 @@ jobs:
 
       - name: Approve and enable auto-merge
         if: steps.semver.outputs.skip == 'false'
+        env:
+          MERGE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
         run: |
           gh pr review "$PR" --repo "$GITHUB_REPOSITORY" --approve \
             --body "Dependabot patch/minor update; auto-approved, will merge once required checks pass."
-          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --rebase
+          if [[ -z "$MERGE_TOKEN" ]]; then
+            echo "::warning::RELEASE_PLEASE_TOKEN is not available; merging with github.token, so CI, Release Please and the snapshot publish won't run for this merge."
+          fi
+          GH_TOKEN="${MERGE_TOKEN:-$GH_TOKEN}" \
+            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --rebase
