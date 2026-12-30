@@ -345,9 +345,10 @@ jobs:
 
   # The one check branch protection should require. Matrix check names carry
   # version numbers and change on every Flink/JDK bump; this name does not.
-  # It runs even when upstream jobs fail or are skipped: it fails if any of
-  # them failed or was cancelled, and passes when they were all skipped for a
-  # docs-only PR (#117), so the required check is never left pending.
+  # It runs even when upstream jobs fail or are skipped, and passes when they
+  # were all skipped for a docs-only PR (#117), so the required check is never
+  # left pending. Any result other than success or skipped fails it, including
+  # "abandoned", which GitHub reports for a job that never got a runner.
   ci-ok:
     name: ci-ok
     runs-on: ubuntu-latest
@@ -362,7 +363,7 @@ jobs:
         set -euo pipefail
         printf '%s\n' "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
         bad=$(printf '%s\n' "$RESULTS" \
-          | jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key] | join(", ")')
+          | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(", ")')
         if [ -n "$bad" ]; then
           echo "::error title=Required checks failed::$bad"
           exit 1

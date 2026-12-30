@@ -40,7 +40,7 @@ The versions themselves are set once, as `flink1.version` and `flink2.version` i
 
 Each leg also proves it ran on the line it names. The jobs export the matrix value as `EXPECTED_FLINK_VERSION`, and `FlinkLineGuardTest` (unit) and `FlinkLineGuardIntegrationTest` (integration) fail unless it equals the `flinkVersion` Gradle resolved, `flink-runtime` reports that version, and `flink-core`, `flink-table-common`, the DataStream/Table bridge and the Kafka connector are loaded from that line's JARs. A leg that silently fell back to the default Flink version therefore fails instead of passing against the wrong line. Locally, without the variable, the guards still check the classpath against `-PflinkVersion`.
 
-Because those names change on every version bump, branch protection requires only `ci-ok`. It needs every gated job, runs with `if: always()`, and fails if any of them failed or was cancelled; when they were all skipped for a docs-only change it passes, so the required check is never left pending. Bumping a Flink or JDK version therefore needs no ruleset change.
+Because those names change on every version bump, branch protection requires only `ci-ok`. It needs every gated job, runs with `if: always()`, and fails if any of them ended in anything but success or a skip. That includes `abandoned`, which GitHub reports for a job that never got a runner. When they were all skipped for a docs-only change it passes, so the required check is never left pending. Bumping a Flink or JDK version therefore needs no ruleset change.
 
 ## Two build wiring details that matter
 
