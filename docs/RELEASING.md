@@ -38,15 +38,16 @@ A `concurrency` group keyed on the tag ensures only one publish per version is e
 | `SONATYPE_PASSWORD` | Sonatype Central Portal user token secret. |
 | `GPG_SIGNING_KEY` | **ASCII-armored** secret key: `gpg --armor --export-secret-keys KEY_ID`. |
 | `GPG_SIGNING_PASSPHRASE` | Passphrase for that key. |
-| `RELEASE_PLEASE_TOKEN` | PAT or GitHub App installation token used to open the release pull request and to enable auto-merge on Dependabot pull requests, so that those merges trigger CI, Release Please and the snapshot publish. Needs read/write access to Contents and Pull requests. Optional but strongly recommended — see below. |
+| `RELEASE_APP_PRIVATE_KEY` | Private key of the GitHub App that opens the release pull request. See below. |
+| `RELEASE_PLEASE_TOKEN` | PAT used to enable auto-merge on Dependabot pull requests, so that those merges trigger CI, Release Please and the snapshot publish. Also opens the release pull request if the app is not set up. Needs read/write access to Contents and Pull requests. |
 
 Notes:
 
 - The GPG key must be ASCII-armored (starts with `-----BEGIN PGP...`). The snapshot workflow has a debug step that checks this on failure without logging the key.
 - The signing public key must be published to a public keyserver so Sonatype can verify signatures.
-- `GITHUB_TOKEN` (auto-provided) creates the tag, the GitHub Release, and the GitHub Packages publish; no manual setup needed.
-- **`RELEASE_PLEASE_TOKEN` matters.** A pull request opened with the default `GITHUB_TOKEN` does not trigger workflow runs, so the release pull request would arrive with no CI and could be merged unverified. The workflow falls back to `GITHUB_TOKEN` so it still functions without this secret, but set it before relying on the flow.
-- **Branch protection.** The repository ruleset requires an approving review. The release bot cannot approve its own pull request and a sole maintainer cannot approve it either, so the bot needs bypass-actor status on the ruleset, or the approval requirement needs an explicit carve-out for release pull requests.
+- The release app, or its fallback, creates the tag and the GitHub Release. `GITHUB_TOKEN` (auto-provided) attaches the JARs and publishes to GitHub Packages.
+- **The release app.** A GitHub App opens the release pull request, so that CI runs on it and any maintainer can approve it. Install the app on this repository with read/write access to Contents, Issues and Pull requests. Set the Actions variable `RELEASE_APP_CLIENT_ID` to its client ID, and the secret `RELEASE_APP_PRIVATE_KEY` to its private key. Without the variable, the workflow uses `RELEASE_PLEASE_TOKEN`, and the owner of that token cannot approve the pull request. Without that too, it uses `GITHUB_TOKEN`, and CI does not run on the pull request.
+- **Branch protection.** The repository ruleset requires an approving review. The release app opens the pull request, so any maintainer can approve it, including the one who merges it.
 
 ## Before you merge the release pull request
 
